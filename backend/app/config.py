@@ -19,11 +19,12 @@ class Settings(BaseSettings):
     LOG_LEVEL: str = "INFO"
 
     # Database connection parameters
-    POSTGRES_USER: str
-    POSTGRES_PASSWORD: str
-    POSTGRES_DB: str
-    POSTGRES_HOST: str
+    POSTGRES_USER: str = "postgres"
+    POSTGRES_PASSWORD: str = ""
+    POSTGRES_DB: str = "postgres"
+    POSTGRES_HOST: str = "localhost"
     POSTGRES_PORT: int = 5432
+    DATABASE_URL: str = ""
 
     # CORS settings
     # Can accept a comma-separated string of hosts
@@ -43,7 +44,13 @@ class Settings(BaseSettings):
     def database_url(self) -> str:
         """
         Constructs the synchronous PostgreSQL connection URL from components.
+        Supports DATABASE_URL override for Render/Neon.
         """
+        if self.DATABASE_URL:
+            # If the database URL starts with postgres://, replace it with postgresql:// for SQLAlchemy
+            if self.DATABASE_URL.startswith("postgres://"):
+                return self.DATABASE_URL.replace("postgres://", "postgresql://", 1)
+            return self.DATABASE_URL
         return (
             f"postgresql://{self.POSTGRES_USER}:{self.POSTGRES_PASSWORD}"
             f"@{self.POSTGRES_HOST}:{self.POSTGRES_PORT}/{self.POSTGRES_DB}"

@@ -1318,9 +1318,9 @@ function App() {
                     <div className="space-y-4">
                       {/* Sort contribution features by absolute value */}
                       {Object.entries(predictionDetail.shap_values)
-                        .filter(([_, val]) => Math.abs(val) > 0.005) # Filter tiny values
+                        .filter(([_, val]) => Math.abs(val) > 0.005) // Filter tiny values
                         .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
-                        .slice(0, 10) # Display top 10 contributors
+                        .slice(0, 10) // Display top 10 contributors
                         .map(([feat, val]) => {
                           const normalizedFeatName = feat
                             .replace(/_encoded|_single|_married|_divorced|_sales|_research_development|_human_resources/g, '')

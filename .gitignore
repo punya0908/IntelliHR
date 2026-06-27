@@ -22,6 +22,8 @@ dist/
 # ML models / Serialized objects (except registry directories)
 backend/models/*.joblib
 backend/models/*.pkl
+backend/*.pkl
+backend/*.json
 
 # OS/IDEs
 .DS_Store

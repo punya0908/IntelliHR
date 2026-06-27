@@ -1,13 +1,28 @@
-from sqlalchemy import String, Integer, Float, Boolean
+import uuid
+from datetime import datetime
+from sqlalchemy import String, Integer, Float, Boolean, DateTime
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
-from app.database import TimeStampedUUIDModel
+from app.database import TimeStampedUUIDModel, Base
+
+class User(TimeStampedUUIDModel):
+    """
+    SQLAlchemy database model for User accounts.
+    """
+    __tablename__ = "users"
+
+    email: Mapped[str] = mapped_column(String(150), unique=True, index=True, nullable=False)
+    hashed_password: Mapped[str] = mapped_column(String(250), nullable=False)
+    role: Mapped[str] = mapped_column(String(50), default="HR_MANAGER", nullable=False)
+    first_name: Mapped[str] = mapped_column(String(100), nullable=False)
+    last_name: Mapped[str] = mapped_column(String(100), nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
 
 class Employee(TimeStampedUUIDModel):
     """
     SQLAlchemy database model for Employee records.
-    Inherits UUID primary keys and tracking timestamps from TimeStampedUUIDModel.
-    Stores all tabular features necessary for offline and online ML calculations.
+    Stores all demographic and work history features matching the IBM HR Analytics dataset.
     """
     __tablename__ = "employees"
 
@@ -59,10 +74,19 @@ class Employee(TimeStampedUUIDModel):
     years_since_last_promotion: Mapped[int] = mapped_column(Integer, nullable=False)
     years_with_curr_manager: Mapped[int] = mapped_column(Integer, nullable=False)
 
-    # Soft Delete Support
+    # Soft Delete / Terminated Status Support
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
 
-# Register database event listeners
-from app.modules.employee.infrastructure import listeners
+class AttritionPrediction(TimeStampedUUIDModel):
+    """
+    SQLAlchemy database model for storing employee risk calculations.
+    """
+    __tablename__ = "attrition_predictions"
 
+    employee_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), unique=True, index=True, nullable=False)
+    risk_score: Mapped[float] = mapped_column(Float, nullable=False)  # Attrition probability (0.0 to 1.0)
+    risk_level: Mapped[str] = mapped_column(String(20), nullable=False)  # LOW, MEDIUM, HIGH
+    status: Mapped[str] = mapped_column(String(20), default="STABLE", nullable=False)  # STABLE, WATCHLIST, ACTION_REQUIRED
+    model_version: Mapped[str] = mapped_column(String(50), default="1.0.0", nullable=False)
+    prediction_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow, nullable=False)

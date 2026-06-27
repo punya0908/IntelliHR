@@ -14,6 +14,8 @@ export const apiClient = axios.create({
     'Accept': 'application/json',
   },
   timeout: 10000, // 10s timeout
+});
+
 // Request interceptor to automatically inject the Bearer JWT token from localStorage
 apiClient.interceptors.request.use(
   (config) => {

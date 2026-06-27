@@ -5,37 +5,39 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app.config import settings
-from app.core.exceptions import register_exception_handlers
-from app.core.logging import setup_logging
-from app.database import get_db
+from app.database import Base, engine, get_db
+from app.models import User
+from app.security import hash_password
 
-# Initialize logger for the application initialization phase
+# Initialize logging
+logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("app.main")
-
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """
     App lifespan context manager to handle startup and shutdown sequences.
+    Creates tables and seeds default users.
     """
-    # Startup tasks
-    setup_logging()
     logger.info("Initializing IntelliHR Backend Application...")
-    logger.info(f"Loaded Allowed CORS Origins: {settings.ALLOWED_HOSTS}")
     
-    # Seed default accounts if database is empty
+    # Automatically bootstrap tables on startup
+    try:
+        Base.metadata.create_all(bind=engine)
+        logger.info("Database schema initialized successfully.")
+    except Exception as db_init_err:
+        logger.critical("Failed to initialize database tables", exc_info=db_init_err)
+
+    # Seed default accounts
     from app.database import SessionLocal
-    from app.modules.auth.infrastructure.db_models import User
-    from app.core.security import hash_password
     db = SessionLocal()
     try:
-        from sqlalchemy import select
-        stmt = select(User).where(User.email == "admin@intellihr.com")
-        existing_admin = db.execute(stmt).scalar_one_or_none()
+        admin_email = "admin@intellihr.com"
+        existing_admin = db.query(User).filter(User.email == admin_email).first()
         if not existing_admin:
             logger.info("Seeding default admin and hr user accounts...")
             admin = User(
-                email="admin@intellihr.com",
+                email=admin_email,
                 first_name="Admin",
                 last_name="User",
                 hashed_password=hash_password("admin_secure_2026"),
@@ -51,21 +53,19 @@ async def lifespan(app: FastAPI):
             db.add(admin)
             db.add(hr)
             db.commit()
-            logger.info("Default user accounts seeded: admin@intellihr.com / hr@intellihr.com")
-    except Exception as e:
-        logger.error("Failed to seed default accounts", exc_info=e)
+            logger.info("Default user accounts seeded successfully: admin@intellihr.com / hr@intellihr.com")
+    except Exception as seed_err:
+        logger.error("Failed to seed default accounts", exc_info=seed_err)
     finally:
         db.close()
 
     yield
-
-    # Shutdown tasks
     logger.info("Shutting down IntelliHR Backend Application...")
 
 
 app = FastAPI(
     title="IntelliHR API",
-    description="Enterprise API Core for TalentPulse AI / IntelliHR platform",
+    description="TalentPulse AI / IntelliHR platform core API",
     version="1.0.0",
     lifespan=lifespan
 )
@@ -79,27 +79,20 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Register application exceptions
-register_exception_handlers(app)
+# Register routes
+from app.routes.auth import router as auth_router
+from app.routes.employees import router as employee_router
+from app.routes.analytics import router as analytics_router
 
-# Register Module Routers
-from app.modules.employee.api.routes import router as employee_router
-from app.modules.auth.api.routes import router as auth_router
-from app.modules.analytics.api.routes import router as analytics_router
-
-app.include_router(employee_router, prefix="/api/v1")
 app.include_router(auth_router, prefix="/api/v1")
+app.include_router(employee_router, prefix="/api/v1")
 app.include_router(analytics_router, prefix="/api/v1")
-
-
 
 
 @app.get("/", status_code=status.HTTP_200_OK)
 @app.get("/api/v1", status_code=status.HTTP_200_OK)
 def read_root():
-    """
-    Root entrypoint returning basic application metadata.
-    """
+    """Root entrypoint returning basic application metadata."""
     return {
         "name": "IntelliHR Core API",
         "version": "1.0.0",
@@ -116,7 +109,6 @@ def health_check(db: Session = Depends(get_db)):
     and the connection status of the PostgreSQL database.
     """
     try:
-        # Run a simple query to verify database link
         db.execute(text("SELECT 1"))
         db_status = "connected"
     except Exception as db_err:
