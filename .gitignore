@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+ENV/
+env/
+
+# Node/React
+node_modules/
+dist/
+.eslintcache
+*.local
+
+# Environment files
+.env
+.env.production
+.env.development
+
+# ML models / Serialized objects (except registry directories)
+backend/models/*.joblib
+backend/models/*.pkl
+
+# OS/IDEs
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.swp
